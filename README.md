@@ -22,6 +22,10 @@ Open a project file in Neovim. From a second terminal in the same project or Git
 - The bridge also shares the text of the current line or selected lines by default. Press `<Space>ot` to turn that automatic context off or back on.
 - To switch projects without restarting Neovim, use `:OpenCodeTarget /path/to/project`. In a Git repository, the bridge advertises an endpoint for each worktree.
 
+### OpenCode Desktop
+
+When OpenCode Desktop starts Neovim as the session's IDE, it sets `OPENCODE_NVIM_IDE_SOCKET`, and the same keys send to Desktop instead of the TUI. `<Space>ol` quotes the current line, or the exact Visual selection (characterwise, linewise or blockwise), into the session's prompt and opens the quote's comment editor. `<Space>of` attaches the whole file. `:OpenCodeStatus` shows `desktop=on` in that Neovim.
+
 ## Local settings
 
 The projects picker scans `~/workspace` by default. To use other directories, create `projects.local.lua` in the Neovim config directory. Git ignores this file.

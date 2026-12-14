@@ -222,6 +222,42 @@ local function clear_context(workspace, broadcast_all)
   })
 end
 
+-- Set by the OpenCode Desktop plugin when it starts Neovim as the session's IDE.
+local function desktop_socket()
+  local socket = vim.env.OPENCODE_NVIM_IDE_SOCKET
+  if socket and socket ~= "" then
+    return socket
+  end
+end
+
+local function send_desktop(socket, message)
+  local payload = vim.json.encode(message) .. "\n"
+  local pipe = assert(vim.uv.new_pipe(false))
+  pipe:connect(socket, function(connect_err)
+    if connect_err then
+      pipe:close()
+      notify("OpenCode Desktop is not reachable: " .. connect_err, vim.log.levels.ERROR)
+      return
+    end
+    pipe:write(payload, function(write_err)
+      pipe:close()
+      if write_err then
+        notify("Could not send to OpenCode Desktop: " .. write_err, vim.log.levels.ERROR)
+      end
+    end)
+  end)
+end
+
+local function quote_desktop(socket, file, first, last, lines)
+  send_desktop(socket, {
+    type = "quote",
+    file = file,
+    startLine = first,
+    endLine = last,
+    text = table.concat(lines, "\n"),
+  })
+end
+
 local function current_file(silent)
   if vim.bo.buftype ~= "" then
     return
@@ -241,6 +277,11 @@ function M.file()
   if not file then
     return
   end
+  local socket = desktop_socket()
+  if socket then
+    send_desktop(socket, { type = "file", file = file })
+    return
+  end
   send({
     method = "at_mentioned",
     params = {
@@ -257,6 +298,11 @@ function M.line()
     return
   end
   local line = vim.api.nvim_win_get_cursor(0)[1]
+  local socket = desktop_socket()
+  if socket then
+    quote_desktop(socket, file, line, line, { vim.api.nvim_get_current_line() })
+    return
+  end
   send({
     method = "at_mentioned",
     params = { filePath = file, lineStart = line, lineEnd = line },
@@ -271,6 +317,14 @@ function M.selection()
   end
   local file = current_file()
   if not file then
+    return
+  end
+  local socket = desktop_socket()
+  if socket then
+    -- Exact text for characterwise and blockwise selections, not only whole lines.
+    local lines = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."), { type = vim.fn.mode() })
+    quote_desktop(socket, file, first, last, lines)
+    vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
     return
   end
   send({
@@ -392,12 +446,13 @@ function M.setup(opts)
   })
   vim.api.nvim_create_user_command("OpenCodeStatus", function()
     notify(
-      ("target=%s, worktrees=%d, bridge=%s, clients=%d, broadcast=%s"):format(
+      ("target=%s, worktrees=%d, bridge=%s, clients=%d, broadcast=%s, desktop=%s"):format(
         state.directory,
         #state.workspaces,
         state.ready and "ready" or "starting",
         state.clients,
-        state.context_enabled and "on" or "off"
+        state.context_enabled and "on" or "off",
+        desktop_socket() and "on" or "off"
       ),
       vim.log.levels.INFO
     )

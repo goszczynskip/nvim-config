@@ -1,30 +1,27 @@
 # Neovim config
 
-This [LazyVim](https://www.lazyvim.org/) configuration can send file references and editor context to an OpenCode TUI running in a separate terminal.
+This [LazyVim](https://www.lazyvim.org/) configuration sends file references and selected text to OpenCode sessions shared by Desktop and the TUI.
 
 ## First run
 
-Install Neovim 0.12 or newer, Git, and Node.js 18 or newer with npm. With an empty Neovim config directory, run:
+Install Neovim 0.12 or newer and Git. With an empty Neovim config directory, run:
 
 ```sh
 config="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
 git clone https://github.com/goszczynskip/nvim-config.git "$config"
-npm --prefix "$config/local/opencode-tui.nvim" ci --omit=dev
 ```
 
 Run `nvim` from your project directory and let lazy.nvim finish installing plugins.
 
 ## Send context to OpenCode
 
-Open a project file in Neovim. From a second terminal in the same project or Git worktree, run `opencode`. The TUI must support Claude-style IDE discovery: Neovim starts a local WebSocket bridge and advertises it under `~/.claude/ide/`; the TUI connects to the bridge. Use `:OpenCodeStatus` to check for `bridge=ready` and a connected client.
+With OpenCode V2 on your `PATH`, start `nvim` in any terminal. Press `<Space>of` to send the current file path or `<Space>ol` to send the current line or exact Visual selection, including unsaved edits. Choose a session on first use. Neovim remembers it across buffers until you quit. Use `<Space>os` or `:OpenCodeSession` to switch and `:OpenCodeStatus` to check the destination.
 
-- Press `<Space>of` to add a reference to the whole file, or `<Space>ol` for the current line. In Visual mode, `<Space>ol` references the selected lines. References are queued if the TUI is not connected yet.
-- The bridge also shares the text of the current line or selected lines by default. Press `<Space>ot` to turn that automatic context off or back on.
-- To switch projects without restarting Neovim, use `:OpenCodeTarget /path/to/project`. In a Git repository, the bridge advertises an endpoint for each worktree.
+The plugin adds context to the session inbox without starting the agent. A running agent may receive it during its current turn. Otherwise it waits for your next prompt. There is no editable draft attachment. File references require the server to have access to the file. Set `OPENCODE_NVIM_SERVER` to a trusted server URL before starting Neovim to override the shared local service.
 
 ### OpenCode Desktop
 
-When OpenCode Desktop starts Neovim as the session's IDE, it sets `OPENCODE_NVIM_IDE_SOCKET`, and the same keys send to Desktop instead of the TUI. `<Space>ol` quotes the current line, or the exact Visual selection (characterwise, linewise or blockwise), into the session's prompt and opens the quote's comment editor. `<Space>of` attaches the whole file. `:OpenCodeStatus` shows `desktop=on` in that Neovim.
+When OpenCode Desktop starts Neovim via **+ → IDE**, it sets `g:opencode_endpoint` and `g:opencode_directory`. Lua starts a WebSocket server on `127.0.0.1`, writes its port and credentials to an owner-only file and removes it on normal exit. References travel over the socket. `<Space>ol` attaches the current line or Visual selection (characterwise, linewise or blockwise) as a line-range card linked to the file. `<Space>of` attaches the whole file. `:OpenCodeStatus` shows `desktop=connected` while Desktop is connected.
 
 ## Local settings
 
